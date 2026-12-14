@@ -281,7 +281,8 @@ function hostKick(id){ if(confirm('Keluarkan peserta ini?')) send({type:'kick',t
 function toggleLock(){ send({type:'lock',locked:!locked}); }
 function syncLockBtn(){ document.getElementById('btnLock').textContent=locked?'🔒 Buka Kunci':'🔓 Kunci Ruangan'; }
 
-function addChat(name,text){ const b=document.getElementById('chatBox'); const d=document.createElement('div'); d.className='cmsg'; d.innerHTML='<b>'+escapeHtml(name)+':</b> '+escapeHtml(text); b.appendChild(d); b.scrollTop=b.scrollHeight; }
+function linkify(s){ return escapeHtml(s).replace(/(https?:\/\/[^\s<]+)/g,'<a class="fileLink" target="_blank" rel="noopener" href="$1">$1</a>'); }
+function addChat(name,text){ const b=document.getElementById('chatBox'); const d=document.createElement('div'); d.className='cmsg'; d.innerHTML='<b>'+escapeHtml(name)+':</b> '+linkify(text); b.appendChild(d); b.scrollTop=b.scrollHeight; }
 function sendChat(){ const i=document.getElementById('chatIn'); const t=i.value.trim(); if(!t)return; send({type:'chat',text:t}); addChat(myName,t); i.value=''; }
 function toggleSide(){ const s=document.getElementById('side'); s.style.display=s.style.display==='none'?'flex':'none'; }
 function toggleReact(){ const r=document.getElementById('reactBar'); r.style.display=r.style.display==='flex'?'none':'flex'; }

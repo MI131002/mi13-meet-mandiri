@@ -1,1 +1,1 @@
-{"name":"mi13-meet-mandiri","version":"3.0.0","main":"server.js","scripts":{"start":"node server.js"},"dependencies":{"ws":"^8.18.0"}}
+{"name":"mi13-meet-mandiri","version":"3.0.1","main":"server.js","scripts":{"start":"node server.js"},"dependencies":{"ws":"^8.18.0"}}
