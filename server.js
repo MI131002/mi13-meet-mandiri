@@ -48,6 +48,17 @@ button{padding:11px 14px;border:0;border-radius:12px;font-weight:800;cursor:poin
 .float{position:fixed;font-size:40px;animation:up 2.4s ease-out forwards;pointer-events:none;z-index:50}
 @keyframes up{from{transform:translateY(0);opacity:1}to{transform:translateY(-260px);opacity:0}}
 #msg{font-size:14px}
+.panel{display:none;background:#fff;color:#17352a;border-radius:16px;padding:14px;margin-top:12px}
+.panel h3{margin:2px 0 10px}
+#wbCanvas{width:100%;height:340px;background:#fff;border:2px solid #cfe3da;border-radius:12px;touch-action:none;cursor:crosshair}
+.wbTools{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;align-items:center}
+.wbTools button{background:#e7f2ec;color:#14553b}
+.wbTools input[type=color]{width:52px;height:38px;padding:2px}
+.pollOpt{display:block;width:100%;text-align:left;background:#e7f2ec;color:#14553b;margin:6px 0;position:relative}
+.pollBar{height:8px;background:#15965f;border-radius:4px;margin-top:4px}
+#captionBar{display:none;position:sticky;bottom:8px;background:rgba(0,0,0,.78);color:#fff;padding:10px 14px;border-radius:12px;font-size:17px;text-align:center;margin-top:10px}
+#boBar{display:none;background:#fff3cd;color:#664d03;border-radius:12px;padding:10px 14px;margin-top:10px;font-weight:700}
+.fileLink{color:#0b6e3f;font-weight:700;text-decoration:underline}
 @media(max-width:820px){#stage{flex-direction:column}#side{width:100%;max-height:none}}
 </style></head>
 <body>
@@ -70,6 +81,37 @@ button{padding:11px 14px;border:0;border-radius:12px;font-weight:800;cursor:poin
 <div id="stage">
 <div id="gridWrap">
 <div id="grid"></div>
+<div id="captionBar"></div>
+<div id="boBar"></div>
+<div class="panel" id="wbPanel">
+<h3>🧑‍🏫 Papan Tulis Bersama</h3>
+<canvas id="wbCanvas" width="900" height="520"></canvas>
+<div class="wbTools">
+<input type="color" id="wbColor" value="#14553b">
+<button onclick="wbSetWidth(3)">Tipis</button><button onclick="wbSetWidth(6)">Sedang</button><button onclick="wbSetWidth(12)">Tebal</button>
+<button onclick="wbEraser()">Penghapus</button><button onclick="wbClear()">Bersihkan</button>
+</div>
+</div>
+<div class="panel" id="pollPanel">
+<h3>📊 Polling</h3>
+<div id="pollHost" style="display:none">
+<label>Pertanyaan</label><input id="pollQ" placeholder="Contoh: Setuju jadwal besok?">
+<label>Pilihan (pisahkan dengan koma)</label><input id="pollOpts" placeholder="Setuju, Tidak setuju, Ragu-ragu">
+<button class="primary" onclick="pollCreate()">Buat Polling</button>
+</div>
+<div id="pollBody"><p>Belum ada polling.</p></div>
+</div>
+<div class="panel" id="bgPanel">
+<h3>🖼️ Latar Kamera</h3>
+<div class="row">
+<button class="tgl" onclick="setBg('off')">Tanpa Latar</button>
+<button class="tgl" onclick="setBg('blur')">Blur Latar</button>
+<button class="tgl" onclick="setBg('hijau')">Latar Hijau</button>
+<button class="tgl" onclick="setBg('biru')">Latar Biru</button>
+<button class="tgl" onclick="setBg('kantor')">Latar Kantor</button>
+</div>
+<p style="font-size:13px">Duduk di tengah kamera agar hasilnya rapi.</p>
+</div>
 <div class="reactBar" id="reactBar">
 <button onclick="react('👍')">👍</button><button onclick="react('👏')">👏</button><button onclick="react('❤️')">❤️</button><button onclick="react('😂')">😂</button><button onclick="react('🎉')">🎉</button>
 </div>
@@ -82,6 +124,11 @@ button{padding:11px 14px;border:0;border-radius:12px;font-weight:800;cursor:poin
 <button onclick="toggleSide()">💬 Chat &amp; Peserta</button>
 <button id="btnRec" onclick="toggleRecord()">⏺️ Rekam</button>
 <button id="btnLock" onclick="toggleLock()" style="display:none">🔓 Kunci Ruangan</button>
+<button onclick="togglePanel('wbPanel')">🧑‍🏫 Papan Tulis</button>
+<button onclick="togglePanel('pollPanel')">📊 Polling</button>
+<button id="btnBo" onclick="breakoutOpen()" style="display:none">👥 Breakout</button>
+<button id="btnCap" onclick="toggleCaption()">💬 Teks Langsung</button>
+<button onclick="togglePanel('bgPanel')">🖼️ Latar</button>
 <button onclick="copyInvite()">🔗 Salin Undangan</button>
 <button onclick="leave()" style="background:#c62828;color:#fff">Keluar</button>
 </div>
@@ -91,7 +138,8 @@ button{padding:11px 14px;border:0;border-radius:12px;font-weight:800;cursor:poin
 <div id="plist"></div>
 <h3>Chat</h3>
 <div id="chatBox"></div>
-<div id="chatRow"><input id="chatIn" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter')sendChat()"><button onclick="sendChat()">Kirim</button></div>
+<div id="chatRow"><input id="chatIn" placeholder="Tulis pesan..." onkeydown="if(event.key==='Enter')sendChat()"><button onclick="document.getElementById('fileIn').click()">📎</button><button onclick="sendChat()">Kirim</button></div>
+<input type="file" id="fileIn" style="display:none" onchange="sendFile(this)">
 </aside>
 </div>
 </main>
@@ -143,7 +191,7 @@ function connectWs(pass){
   ws.onopen=()=>ws.send(JSON.stringify({type:'join',room:myRoom,name:myName,pass:pass||'',mic:micOn,cam:camOn}));
   ws.onclose=()=>{ addChat('Sistem','Koneksi terputus, menyambung ulang...'); setTimeout(()=>connectWs(pass),2000); };
   ws.onmessage=async e=>{ const m=JSON.parse(e.data);
-    if(m.type==='joined'){ myId=m.id; amHost=!!m.host; locked=!!m.locked; document.getElementById('btnLock').style.display=amHost?'':'none'; syncLockBtn();
+    if(m.type==='joined'){ myId=m.id; amHost=!!m.host; locked=!!m.locked; document.getElementById('btnLock').style.display=amHost?'':'none'; document.getElementById('btnBo').style.display=amHost?'':'none'; document.getElementById('pollHost').style.display=amHost?'':'none'; syncLockBtn();
       for(const p of m.peers){ peers.set(p.id,{name:p.name,mic:p.mic,cam:p.cam,hand:p.hand,host:p.host}); await connectPeer(p.id,true); }
       renderPeople(); }
     if(m.type==='join-error'){ alert(m.reason); location.reload(); }
@@ -158,17 +206,28 @@ function connectWs(pass){
     if(m.type==='mute-request'){ micOn=false; localStream.getAudioTracks().forEach(t=>t.enabled=false); syncBar(); broadcastStatus(); addChat('Sistem','Host mematikan mikrofonmu'); }
     if(m.type==='kicked'){ alert('Kamu dikeluarkan dari rapat oleh host.'); location.reload(); }
     if(m.type==='lock'){ locked=m.locked; syncLockBtn(); addChat('Sistem',locked?'Ruangan dikunci host':'Kunci ruangan dibuka'); }
-    if(m.type==='host'){ amHost=true; document.getElementById('btnLock').style.display=''; renderPeople(); addChat('Sistem','Kamu sekarang host'); }
+    if(m.type==='host'){ amHost=true; document.getElementById('btnLock').style.display=''; document.getElementById('btnBo').style.display=''; document.getElementById('pollHost').style.display=''; renderPeople(); addChat('Sistem','Kamu sekarang host'); }
+    if(m.type==='wb'){ wbDrawStroke(m.stroke); }
+    if(m.type==='wb-init'){ (m.strokes||[]).forEach(wbDrawStroke); }
+    if(m.type==='wb-clear'){ wbClearLocal(); }
+    if(m.type==='poll'){ renderPoll(m.poll); }
+    if(m.type==='caption'){ showCaption(m.name,m.text); }
+    if(m.type==='file'){ addFileChat(m.name,m.fileName,m.data); }
+    if(m.type==='move'){ moveRoom(m.room,m.label); }
+    if(m.type==='bo-info'){ showBoInfo(m.text); }
+    if(m.type==='broadcast-all'){ addChat('Host (semua ruang)',m.text); }
   };
 }
 function send(m){ if(ws&&ws.readyState===1) ws.send(JSON.stringify(m)); }
 function broadcastStatus(){ send({type:'status',mic:micOn,cam:camOn,hand:handOn}); renderPeople(); renderBadges('me'); }
 
+function currentVideoTrack(){ if(bgMode!=='off'&&bgStream) return bgStream.getVideoTracks()[0]; return localStream.getVideoTracks()[0]; }
+function currentStream(){ if(sharing&&screenStream) return screenStream; if(bgMode!=='off'&&bgStream){ const s=new MediaStream([...bgStream.getVideoTracks(),...localStream.getAudioTracks()]); return s; } return localStream; }
 async function connectPeer(id,initiator){
   let p=peers.get(id); if(!p){ p={name:'Peserta'}; peers.set(id,p); }
   if(p.pc) return p.pc;
   const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]}); p.pc=pc;
-  const stream=sharing&&screenStream?screenStream:localStream;
+  const stream=currentStream();
   stream.getTracks().forEach(tr=>pc.addTrack(tr,stream));
   pc.ontrack=e=>{ tile(id,p.name,e.streams[0],false); watchSpeaking(id,e.streams[0]); renderBadges(id); };
   pc.onicecandidate=e=>{ if(e.candidate) send({type:'ice',to:id,candidate:e.candidate}); };
@@ -246,9 +305,9 @@ async function shareScreen(){
     tr.onended=stopShare;
   }catch(_){}
 }
-function stopShare(){ sharing=false; const cam=localStream.getVideoTracks()[0];
+function stopShare(){ sharing=false; const cam=currentVideoTrack();
   peers.forEach(p=>{ if(p.pc){ const s=p.pc.getSenders().find(s=>s.track&&s.track.kind==='video'); if(s&&cam)s.replaceTrack(cam); } });
-  tile('me',myName+' (Saya)',localStream,true); if(screenStream) screenStream.getTracks().forEach(t=>t.stop()); }
+  tile('me',myName+' (Saya)',currentStream(),true); if(screenStream) screenStream.getTracks().forEach(t=>t.stop()); }
 
 function toggleRecord(){ recorder?stopRecord():startRecord(); }
 function startRecord(){
@@ -278,6 +337,102 @@ async function copyInvite(){ const link=location.origin+'/?room='+encodeURICompo
   try{ await navigator.clipboard.writeText(link); alert('Link undangan tersalin: '+link); }catch(_){ prompt('Salin link undangan:',link); } }
 function leave(){ if(recorder) stopRecord(); try{ws.close()}catch(_){} location.reload(); }
 
+function togglePanel(id){ const p=document.getElementById(id); p.style.display=p.style.display==='block'?'none':'block'; if(id==='wbPanel') wbInitCanvas(); }
+
+// ===== Papan tulis bersama =====
+let wbCtx=null,wbDrawing=false,wbStroke=null,wbWidth=6,wbErase=false;
+function wbInitCanvas(){ const c=document.getElementById('wbCanvas'); if(wbCtx) return; wbCtx=c.getContext('2d'); wbCtx.lineCap='round'; wbCtx.lineJoin='round';
+  const pos=e=>{ const r=c.getBoundingClientRect(); const x=(e.touches?e.touches[0].clientX:e.clientX), y=(e.touches?e.touches[0].clientY:e.clientY); return [ (x-r.left)/r.width, (y-r.top)/r.height ]; };
+  const down=e=>{ wbDrawing=true; wbStroke={color:wbErase?'#ffffff':document.getElementById('wbColor').value,width:wbErase?24:wbWidth,points:[pos(e)]}; };
+  const move=e=>{ if(!wbDrawing)return; wbStroke.points.push(pos(e)); wbDrawStroke(wbStroke,true); };
+  const up=()=>{ if(!wbDrawing)return; wbDrawing=false; if(wbStroke&&wbStroke.points.length>1) send({type:'wb',stroke:wbStroke}); wbStroke=null; };
+  c.addEventListener('pointerdown',down); c.addEventListener('pointermove',move); c.addEventListener('pointerup',up); c.addEventListener('pointerleave',up);
+}
+function wbDrawStroke(s,partial){ const c=document.getElementById('wbCanvas'); if(!wbCtx) wbInitCanvas(); const x=wbCtx; x.strokeStyle=s.color; x.lineWidth=s.width; x.beginPath();
+  s.points.forEach((p,i)=>{ const px=p[0]*c.width, py=p[1]*c.height; i?x.lineTo(px,py):x.moveTo(px,py); }); x.stroke(); }
+function wbSetWidth(w){ wbWidth=w; wbErase=false; }
+function wbEraser(){ wbErase=true; }
+function wbClearLocal(){ const c=document.getElementById('wbCanvas'); if(wbCtx) wbCtx.clearRect(0,0,c.width,c.height); }
+function wbClear(){ wbClearLocal(); send({type:'wb-clear'}); }
+
+// ===== Polling =====
+let myVote=-1;
+function pollCreate(){ const q=document.getElementById('pollQ').value.trim(); const opts=document.getElementById('pollOpts').value.split(',').map(s=>s.trim()).filter(Boolean);
+  if(!q||opts.length<2){ alert('Isi pertanyaan dan minimal 2 pilihan.'); return; } send({type:'poll-create',question:q,options:opts}); }
+function renderPoll(poll){ const b=document.getElementById('pollBody'); if(!poll){ b.innerHTML='<p>Belum ada polling.</p>'; return; }
+  const total=poll.votes.reduce((a,c)=>a+c,0)||0;
+  b.innerHTML='<b>'+escapeHtml(poll.question)+'</b>'+(poll.closed?' <span>(ditutup)</span>':'');
+  poll.options.forEach((o,i)=>{ const pct=total?Math.round(poll.votes[i]/total*100):0;
+    const btn=document.createElement('button'); btn.className='pollOpt'; btn.disabled=poll.closed;
+    btn.innerHTML=escapeHtml(o)+' — '+poll.votes[i]+' suara ('+pct+'%)<div class="pollBar" style="width:'+pct+'%"></div>';
+    btn.onclick=()=>{ myVote=i; send({type:'poll-vote',index:i}); }; b.appendChild(btn); });
+  if(amHost&&!poll.closed){ const c=document.createElement('button'); c.textContent='Tutup Polling'; c.onclick=()=>send({type:'poll-close'}); b.appendChild(c); }
+}
+
+// ===== Teks langsung (caption) =====
+let recog=null,capOn=false,capTimer=null;
+function toggleCaption(){ capOn=!capOn; document.getElementById('btnCap').className=capOn?'off':'';
+  document.getElementById('captionBar').style.display=capOn?'block':'none';
+  if(capOn){ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+    if(!SR){ alert('Teks langsung tidak didukung di peramban ini. Coba Chrome.'); capOn=false; document.getElementById('btnCap').className=''; return; }
+    recog=new SR(); recog.lang='id-ID'; recog.continuous=true; recog.interimResults=true;
+    recog.onresult=e=>{ let txt=''; for(let i=e.resultIndex;i<e.results.length;i++) txt+=e.results[i][0].transcript;
+      if(txt.trim()){ showCaption(myName,txt); send({type:'caption',text:txt}); } };
+    recog.onend=()=>{ if(capOn) try{recog.start()}catch(_){} };
+    try{recog.start()}catch(_){}
+  } else if(recog){ try{recog.stop()}catch(_){} recog=null; }
+}
+function showCaption(name,text){ const b=document.getElementById('captionBar'); b.style.display='block'; b.textContent=name+': '+text;
+  clearTimeout(capTimer); capTimer=setTimeout(()=>{ if(!capOn) b.style.display='none'; else b.textContent=''; },5000); }
+
+// ===== Kirim file di chat =====
+function sendFile(input){ const f=input.files[0]; input.value=''; if(!f)return;
+  if(f.size>2*1024*1024){ alert('File terlalu besar. Maksimal 2 MB.'); return; }
+  const r=new FileReader(); r.onload=()=>{ send({type:'file',fileName:f.name,data:r.result}); addFileChat(myName,f.name,r.result); }; r.readAsDataURL(f); }
+function addFileChat(name,fileName,data){ const b=document.getElementById('chatBox'); const d=document.createElement('div'); d.className='cmsg';
+  d.innerHTML='<b>'+escapeHtml(name)+':</b> 📎 <a class="fileLink" download="'+escapeHtml(fileName)+'" href="'+data+'">'+escapeHtml(fileName)+'</a>';
+  b.appendChild(d); b.scrollTop=b.scrollHeight; }
+
+// ===== Breakout room =====
+let inBreakout=false,mainRoom=null;
+function breakoutOpen(){ const n=parseInt(prompt('Berapa ruang kelompok? (2-4)','2')||'0'); if(n>=2&&n<=4) send({type:'breakout-open',count:n}); }
+function breakoutClose(){ send({type:'breakout-close'}); }
+function broadcastAll(){ const t=prompt('Pesan untuk semua ruang kelompok:'); if(t) send({type:'broadcast-all',text:t}); }
+function showBoInfo(text){ const b=document.getElementById('boBar'); b.style.display='block';
+  b.innerHTML=escapeHtml(text)+(amHost&&!inBreakout?' <button onclick="breakoutClose()">Tutup Breakout</button> <button onclick="broadcastAll()">Pesan ke Semua Ruang</button>':''); }
+function moveRoom(room,label){ inBreakout=!!label; if(!mainRoom) mainRoom=myRoom;
+  peers.forEach(p=>{ if(p.pc)p.pc.close(); }); peers.clear();
+  document.querySelectorAll('.tile').forEach(t=>{ if(t.id!=='tile-me') t.remove(); });
+  myRoom=room; renderPeople();
+  const b=document.getElementById('boBar'); b.style.display='block';
+  b.textContent=label?('Kamu di '+label+'. Host akan menutup ruang ini bila selesai.'):'Kamu kembali ke ruang utama.';
+  if(!label) setTimeout(()=>b.style.display='none',4000);
+  send({type:'join',room:myRoom,name:myName,pass:'',mic:micOn,cam:camOn,breakout:inBreakout});
+}
+
+// ===== Latar virtual / blur =====
+let bgMode='off',bgStream=null,bgInt=null,bgVideo=null;
+function setBg(mode){ bgMode=mode;
+  if(mode==='off'){ clearInterval(bgInt); if(bgStream) bgStream.getTracks().forEach(t=>t.stop()); bgStream=null;
+    const cam=localStream.getVideoTracks()[0]; peers.forEach(p=>{ if(p.pc){ const s=p.pc.getSenders().find(s=>s.track&&s.track.kind==='video'); if(s&&cam&&!sharing)s.replaceTrack(cam); } });
+    tile('me',myName+' (Saya)',currentStream(),true); return; }
+  bgVideo=bgVideo||document.createElement('video'); bgVideo.muted=true; bgVideo.playsInline=true; bgVideo.srcObject=localStream; bgVideo.play().catch(()=>{});
+  const cv=document.createElement('canvas'); cv.width=640; cv.height=360; const x=cv.getContext('2d');
+  const drawBg=()=>{ if(mode==='blur'){ x.filter='blur(14px)'; x.drawImage(bgVideo,-20,-20,680,400); x.filter='none'; }
+    else { const g=x.createLinearGradient(0,0,640,360);
+      if(mode==='hijau'){ g.addColorStop(0,'#14553b'); g.addColorStop(1,'#2e8b62'); }
+      else if(mode==='biru'){ g.addColorStop(0,'#123a6e'); g.addColorStop(1,'#3a7bd5'); }
+      else { g.addColorStop(0,'#dfe9e4'); g.addColorStop(1,'#9db8ab'); }
+      x.fillStyle=g; x.fillRect(0,0,640,360);
+      if(mode==='kantor'){ x.fillStyle='rgba(255,255,255,.55)'; x.fillRect(40,50,150,110); x.fillRect(450,50,150,110); x.fillStyle='rgba(20,85,59,.5)'; x.fillRect(0,300,640,60); } }
+    x.save(); x.beginPath(); x.ellipse(320,205,175,195,0,0,Math.PI*2); x.clip(); x.drawImage(bgVideo,0,0,640,360); x.restore(); };
+  drawBg(); clearInterval(bgInt); bgInt=setInterval(drawBg,66);
+  bgStream=cv.captureStream(15);
+  const tr=bgStream.getVideoTracks()[0];
+  peers.forEach(p=>{ if(p.pc){ const s=p.pc.getSenders().find(s=>s.track&&s.track.kind==='video'); if(s&&!sharing)s.replaceTrack(tr); } });
+  tile('me',myName+' (Saya)',currentStream(),true);
+}
+
 initPreview();
 </script></body></html>`;
 
@@ -290,8 +445,14 @@ const rooms = new Map(); // room -> {members:Set, pass, hostId, locked}
 let seq = 0;
 
 function roomOf(name) {
-  if (!rooms.has(name)) rooms.set(name, { members: new Set(), pass: null, hostId: null, locked: false });
+  if (!rooms.has(name)) rooms.set(name, { members: new Set(), pass: null, hostId: null, locked: false, wb: [], poll: null, pollVotes: new Map(), breakouts: null });
   return rooms.get(name);
+}
+function pollState(room) {
+  if (!room.poll) return null;
+  const votes = room.poll.options.map(() => 0);
+  room.pollVotes.forEach(i => { if (votes[i] !== undefined) votes[i]++; });
+  return { question: room.poll.question, options: room.poll.options, votes, closed: room.poll.closed };
 }
 function broadcast(room, msg, except) {
   room.members.forEach(p => { if (p !== except && p.readyState === 1) p.send(JSON.stringify(msg)); });
@@ -305,6 +466,7 @@ wss.on('connection', ws => {
   ws.on('message', raw => {
     let m; try { m = JSON.parse(raw); } catch (e) { return; }
     if (m.type === 'join') {
+      if (room && room.members.has(ws)) { room.members.delete(ws); broadcast(room, { type: 'peer-left', id: ws.id }); if (room.members.size === 0) rooms.delete(roomName); ws.isHost = false; }
       roomName = m.room || 'MI13Meet'; room = roomOf(roomName);
       if (room.locked && room.members.size > 0) { ws.send(JSON.stringify({ type: 'join-error', reason: 'Ruangan dikunci host.' })); return; }
       if (room.pass !== null && room.pass !== '' && (m.pass || '') !== room.pass) { ws.send(JSON.stringify({ type: 'join-error', reason: 'Kata sandi ruangan salah.' })); return; }
@@ -313,6 +475,8 @@ wss.on('connection', ws => {
       const peers = [...room.members].map(memberInfo);
       room.members.add(ws);
       ws.send(JSON.stringify({ type: 'joined', id: ws.id, host: ws.isHost, locked: room.locked, peers }));
+      ws.send(JSON.stringify({ type: 'wb-init', strokes: room.wb }));
+      if (room.poll) ws.send(JSON.stringify({ type: 'poll', poll: pollState(room) }));
       broadcast(room, { type: 'peer-joined', ...memberInfo(ws) }, ws);
       return;
     }
@@ -330,6 +494,38 @@ wss.on('connection', ws => {
     } else if ((m.type === 'kick' || m.type === 'mute-request') && ws.isHost && m.to) {
       const t = [...room.members].find(p => p.id === m.to);
       if (t) t.send(JSON.stringify({ type: m.type === 'kick' ? 'kicked' : 'mute-request' }));
+    } else if (m.type === 'wb' && m.stroke) {
+      room.wb.push(m.stroke); if (room.wb.length > 500) room.wb.shift();
+      broadcast(room, { type: 'wb', stroke: m.stroke }, ws);
+    } else if (m.type === 'wb-clear') {
+      room.wb = []; broadcast(room, { type: 'wb-clear' }, ws);
+    } else if (m.type === 'poll-create' && ws.isHost) {
+      room.poll = { question: String(m.question || '').slice(0, 200), options: (m.options || []).slice(0, 8).map(o => String(o).slice(0, 80)), closed: false };
+      room.pollVotes = new Map();
+      broadcast(room, { type: 'poll', poll: pollState(room) });
+    } else if (m.type === 'poll-vote' && room.poll && !room.poll.closed) {
+      room.pollVotes.set(ws.id, m.index);
+      broadcast(room, { type: 'poll', poll: pollState(room) });
+    } else if (m.type === 'poll-close' && ws.isHost && room.poll) {
+      room.poll.closed = true;
+      broadcast(room, { type: 'poll', poll: pollState(room) });
+    } else if (m.type === 'caption') {
+      broadcast(room, { type: 'caption', name: ws.name, text: String(m.text || '').slice(0, 300) }, ws);
+    } else if (m.type === 'file' && m.data && String(m.data).length <= 3000000) {
+      broadcast(room, { type: 'file', name: ws.name, fileName: String(m.fileName || 'file').slice(0, 120), data: m.data }, ws);
+    } else if (m.type === 'breakout-open' && ws.isHost && !roomName.includes('::')) {
+      const count = Math.max(2, Math.min(4, m.count || 2));
+      const subs = []; for (let i = 1; i <= count; i++) subs.push(roomName + '::B' + i);
+      room.breakouts = subs;
+      const guests = [...room.members].filter(p => p !== ws);
+      guests.forEach((p, i) => { const sub = subs[i % count]; p.send(JSON.stringify({ type: 'move', room: sub, label: 'Ruang Kelompok ' + ((i % count) + 1) })); });
+      ws.send(JSON.stringify({ type: 'bo-info', text: 'Breakout aktif: ' + guests.length + ' peserta dibagi ke ' + count + ' ruang kelompok.' }));
+    } else if (m.type === 'breakout-close' && ws.isHost && room.breakouts) {
+      room.breakouts.forEach(sub => { const r = rooms.get(sub); if (r) r.members.forEach(p => p.send(JSON.stringify({ type: 'move', room: roomName, label: null }))); });
+      room.breakouts = null;
+      ws.send(JSON.stringify({ type: 'bo-info', text: 'Breakout ditutup, semua peserta kembali ke ruang utama.' }));
+    } else if (m.type === 'broadcast-all' && ws.isHost && room.breakouts) {
+      room.breakouts.forEach(sub => { const r = rooms.get(sub); if (r) r.members.forEach(p => p.send(JSON.stringify({ type: 'broadcast-all', text: String(m.text || '').slice(0, 300) }))); });
     } else if (m.to) {
       const t = [...room.members].find(p => p.id === m.to);
       if (t) t.send(JSON.stringify({ ...m, from: ws.id, name: ws.name }));
@@ -351,4 +547,4 @@ wss.on('connection', ws => {
 });
 
 const port = process.env.PORT || 3000;
-server.listen(port, () => console.log('MI13 Meet Mandiri v2 jalan di port ' + port));
+server.listen(port, () => console.log('MI13 Meet Mandiri v3 jalan di port ' + port));
